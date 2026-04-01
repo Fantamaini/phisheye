@@ -1,4 +1,7 @@
 # 🛡️ PhishEye
+# Identifiants admin
+Email: admin@phisheye.com
+Mot de passe: admin123
 
 **PhishEye** is a full-stack cybersecurity platform for phishing detection, security awareness, and threat monitoring. Built with Node.js, Express, MySQL, and vanilla JavaScript.
 
