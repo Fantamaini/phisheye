@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install:*)",
+      "Bash(curl -s http://localhost:3001/api/auth/logout -X POST -w \"\\\\n%{http_code}\")",
+      "Bash(node -e \":*)",
+      "Bash(powershell -Command \"Get-NetTCPConnection -LocalPort 3001 -State Listen | Select-Object OwningProcess\")",
+      "Bash(grep -n \"analyzeEmail\\\\|emailAnalyz\" c:/Users/User/Documents/phishHunter/utils/*.js c:/Users/User/Documents/phishHunter/routes/scan.js)",
+      "Bash(powershell -Command \"Get-NetTCPConnection -LocalPort 3001 -State Listen | Select-Object -ExpandProperty OwningProcess\")",
+      "Bash(curl -s http://localhost:3001/api/health)"
+    ]
+  }
+}

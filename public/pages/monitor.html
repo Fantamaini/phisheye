@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Domain Monitor — PhishEye</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+
+  <main class="container" style="padding-top:100px;max-width:800px;margin:0 auto;">
+    <h1 style="color:var(--neon-blue);margin-bottom:8px;">🔭 Domain Monitor</h1>
+    <p style="color:var(--text-secondary);margin-bottom:32px;">
+      Watch up to 20 domains. You'll be alerted whenever a newly detected phishing URL closely resembles one of your monitored domains.
+    </p>
+
+    <!-- Add domain form -->
+    <div class="card" style="margin-bottom:24px;">
+      <h2 style="margin-bottom:16px;">Add Domain</h2>
+      <form onsubmit="addDomain(event)" style="display:flex;gap:12px;">
+        <input type="text" id="new-domain" placeholder="example.com" maxlength="253"
+               style="flex:1;padding:12px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-primary);border-radius:4px;" />
+        <button type="submit" class="btn btn-primary">Add</button>
+      </form>
+    </div>
+
+    <!-- Monitored domains list -->
+    <div class="card">
+      <h2 style="margin-bottom:16px;">Monitored Domains <span id="count-badge" style="font-size:14px;color:var(--text-secondary);font-weight:normal;"></span></h2>
+      <div id="domains-list">
+        <p style="color:var(--text-muted);">Loading...</p>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    requireAuth();
+    renderNav();
+    loadDomains();
+
+    async function loadDomains() {
+      try {
+        const data = await apiRequest('/api/monitor/domains');
+        const list = document.getElementById('domains-list');
+        const badge = document.getElementById('count-badge');
+        badge.textContent = `(${data.domains.length}/20)`;
+
+        if (!data.domains.length) {
+          list.innerHTML = '<p style="color:var(--text-muted);">No domains monitored yet.</p>';
+          return;
+        }
+
+        list.innerHTML = data.domains.map(d => `
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border-color);">
+            <div>
+              <span style="color:var(--text-primary);font-family:monospace;">${escapeHtml(d.domain)}</span>
+              <span style="color:var(--text-muted);font-size:12px;margin-left:12px;">Added ${formatDate(d.created_at)}</span>
+            </div>
+            <button class="btn btn-secondary" style="padding:6px 12px;font-size:13px;" onclick="removeDomain(${d.id}, '${escapeHtml(d.domain)}')">Remove</button>
+          </div>
+        `).join('');
+      } catch (e) {
+        showToast('Failed to load domains', 'error');
+      }
+    }
+
+    async function addDomain(event) {
+      event.preventDefault();
+      const domain = document.getElementById('new-domain').value.trim().toLowerCase();
+      if (!domain) return;
+
+      try {
+        await apiRequest('/api/monitor/domains', {
+          method: 'POST',
+          body: JSON.stringify({ domain })
+        });
+        document.getElementById('new-domain').value = '';
+        showToast(`Now monitoring ${domain}`, 'success');
+        loadDomains();
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    async function removeDomain(id, name) {
+      if (!confirm(`Stop monitoring ${name}?`)) return;
+      try {
+        await apiRequest(`/api/monitor/domains/${id}`, { method: 'DELETE' });
+        showToast(`Removed ${name}`, 'success');
+        loadDomains();
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    function formatDate(dateStr) {
+      return new Date(dateStr).toLocaleDateString();
+    }
+  </script>
+</body>
+</html>

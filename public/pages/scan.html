@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scanner — PhishEye</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-nav"></nav>
+
+  <main class="page-content container">
+    <div class="page-header">
+      <h1 data-i18n="scan.title">🔍 Phishing Scanner</h1>
+      <p data-i18n="scan.subtitle">Analyze URLs, emails, and files for phishing threats</p>
+    </div>
+
+    <!-- Tabs -->
+    <div style="display:flex;gap:8px;margin-bottom:24px;flex-wrap:wrap">
+      <button type="button" class="btn btn-primary scan-tab active" data-tab="url" onclick="switchTab('url')" data-i18n="scan.urlTab">🔗 URL Scanner</button>
+      <button type="button" class="btn btn-secondary scan-tab" data-tab="email" onclick="switchTab('email')" data-i18n="scan.emailTab">📧 Email Scanner</button>
+      <button type="button" class="btn btn-secondary scan-tab" data-tab="upload" onclick="switchTab('upload')" data-i18n="scan.uploadTab">📁 File Upload</button>
+      <button type="button" class="btn btn-secondary scan-tab" data-tab="qr" onclick="switchTab('qr')" data-i18n="scan.qrTab">📷 QR Code</button>
+      <button type="button" class="btn btn-secondary scan-tab" data-tab="headers" onclick="switchTab('headers')" data-i18n="scan.headersTab">📨 Headers</button>
+    </div>
+
+    <!-- URL Scan Panel -->
+    <div id="panel-url" class="scan-panel">
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:16px" data-i18n="scan.urlPrompt">Paste a URL to analyze</h3>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <input type="url" id="url-input" class="form-control" placeholder="https://suspicious-site.com/login" style="flex:1">
+          <button class="btn btn-primary" onclick="scanUrl()">🔍 Scan URL</button>
+        </div>
+      </div>
+
+      <!-- Scan Animation -->
+      <div id="scan-animation" class="scan-animation card" style="margin-top:16px">
+        <div class="scanner-pulse" style="font-size:3rem">🛡️</div>
+        <h3 style="margin:16px 0;color:var(--neon-blue)">Scanning...</h3>
+        <ul id="scan-lines" class="scan-lines"></ul>
+      </div>
+
+      <!-- Results -->
+      <div id="scan-result" style="display:none;margin-top:16px"></div>
+    </div>
+
+    <!-- Email Scan Panel -->
+    <div id="panel-email" class="scan-panel" style="display:none">
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:16px">Paste suspicious email content</h3>
+        <textarea id="email-input" class="form-control" placeholder="Paste the full email content here...&#10;&#10;Example:&#10;Dear Customer,&#10;Your account has been compromised. Click here to verify your identity immediately..."></textarea>
+        <div style="margin-top:12px">
+          <button id="email-scan-btn" class="btn btn-primary" onclick="scanEmail()">📧 Analyze Email</button>
+        </div>
+      </div>
+      <div id="email-result" style="display:none;margin-top:16px"></div>
+    </div>
+
+    <!-- File Upload Panel -->
+    <div id="panel-upload" class="scan-panel" style="display:none">
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:16px">Upload email file or screenshot</h3>
+        <p style="color:var(--text-secondary);margin-bottom:16px;font-size:0.9rem">
+          Supported formats: .txt, .png, .jpg. For images, paste the extracted text below.
+        </p>
+        <input type="file" id="file-input" class="form-control" accept=".txt,.png,.jpg,.jpeg" style="margin-bottom:12px">
+        <textarea id="extracted-text" class="form-control" placeholder="If uploading an image, paste the text content here for analysis..." style="min-height:80px"></textarea>
+        <div style="margin-top:12px">
+          <button type="button" class="btn btn-primary" onclick="uploadFile()">📁 Upload &amp; Analyze</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- QR Code Panel -->
+    <div id="panel-qr" class="scan-panel" style="display:none">
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:8px">Scan a QR Code</h3>
+        <p style="color:var(--text-secondary);margin-bottom:16px;font-size:0.9rem">
+          Upload an image containing a QR code. The URL encoded in the QR code will be automatically extracted and analyzed.
+        </p>
+        <input type="file" id="qr-file-input" class="form-control" accept="image/png,image/jpeg,image/jpg" style="margin-bottom:12px">
+        <div style="margin-top:12px">
+          <button type="button" class="btn btn-primary" onclick="scanQr()">📷 Decode &amp; Scan</button>
+        </div>
+      </div>
+      <div id="qr-result" style="display:none;margin-top:16px"></div>
+    </div>
+
+    <!-- Email Headers Panel -->
+    <div id="panel-headers" class="scan-panel" style="display:none">
+      <div class="card">
+        <h3 class="card-title" style="margin-bottom:8px">Analyze Email Headers</h3>
+        <p style="color:var(--text-secondary);margin-bottom:16px;font-size:0.9rem">
+          Paste raw email headers (From, Received, Authentication-Results, etc.) to check SPF, DKIM, DMARC and detect spoofing.
+        </p>
+        <textarea id="headers-input" class="form-control" rows="10"
+          placeholder="Received: from mail.example.com ...&#10;Authentication-Results: mx.google.com; spf=pass ...&#10;DKIM-Signature: v=1; a=rsa-sha256 ..."></textarea>
+        <div style="margin-top:12px">
+          <button type="button" class="btn btn-primary" onclick="scanHeaders()">📨 Analyze Headers</button>
+        </div>
+      </div>
+      <div id="headers-result" style="display:none;margin-top:16px"></div>
+    </div>
+  </main>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/scanner.js"></script>
+</body>
+</html>

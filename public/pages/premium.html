@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Premium — PhishEye</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    .pricing-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;max-width:900px;margin:0 auto 48px; }
+    .pricing-card { position:relative;padding:32px 24px;text-align:center; }
+    .pricing-card.recommended { border:2px solid var(--neon-blue);box-shadow:0 0 24px rgba(0,212,255,.15); }
+    .recommended-badge { position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:var(--neon-blue);color:#000;font-size:11px;font-weight:700;padding:4px 14px;border-radius:20px;white-space:nowrap; }
+    .price { font-size:2.4rem;font-weight:800;color:var(--neon-blue);margin:16px 0 4px; }
+    .price span { font-size:1rem;color:var(--text-muted);font-weight:400; }
+    .features-list { list-style:none;padding:0;margin:20px 0 28px;text-align:left; }
+    .features-list li { padding:7px 0;color:var(--text-secondary);font-size:0.9rem;border-bottom:1px solid var(--border-color); }
+    .features-list li::before { content:"✓ ";color:var(--neon-green);font-weight:700; }
+    .features-list li.miss::before { content:"✗ ";color:var(--text-muted); }
+    .features-list li.miss { color:var(--text-muted); }
+    .status-box { max-width:600px;margin:0 auto 32px;padding:20px 24px;border-radius:12px;border:1px solid var(--border-color);background:var(--bg-card); }
+    .status-active { border-color:var(--neon-green);background:rgba(0,255,136,.05); }
+    .status-canceled { border-color:var(--neon-red);background:rgba(255,71,71,.05); }
+    .btn-cancel { background:transparent;border:1px solid var(--neon-red);color:var(--neon-red);padding:8px 18px;border-radius:6px;cursor:pointer;font-size:13px;transition:all .2s; }
+    .btn-cancel:hover { background:var(--neon-red);color:#fff; }
+    .secure-badges { display:flex;justify-content:center;gap:20px;margin-top:12px;flex-wrap:wrap; }
+    .secure-badge { display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted); }
+  </style>
+</head>
+<body>
+  <nav class="navbar" id="main-nav"></nav>
+
+  <main class="container" style="padding-top:100px;">
+    <div style="text-align:center;margin-bottom:40px;">
+      <h1 style="color:var(--neon-blue);">⭐ Premium Plans</h1>
+      <p style="color:var(--text-muted);">Unlock advanced cybersecurity analysis tools</p>
+    </div>
+
+    <!-- Subscription status (shown if premium) -->
+    <div id="status-section" style="display:none;"></div>
+
+    <!-- Alert banners -->
+    <div id="alert-banner" style="max-width:600px;margin:0 auto 24px;display:none;"></div>
+
+    <!-- Pricing cards -->
+    <div class="pricing-grid" id="pricing-grid">
+      <!-- Free -->
+      <div class="card pricing-card">
+        <h3 style="color:var(--text-primary);">Free</h3>
+        <div class="price">$0<span>/month</span></div>
+        <ul class="features-list">
+          <li>URL phishing scanner</li>
+          <li>Email phishing scanner</li>
+          <li>CyberPersona quiz</li>
+          <li>Basic scan history</li>
+          <li>Password strength checker</li>
+          <li class="miss">Advanced domain analysis</li>
+          <li class="miss">PDF reports</li>
+          <li class="miss">WHOIS & SSL inspection</li>
+        </ul>
+        <button class="btn btn-secondary" style="width:100%;" disabled>Current Free Plan</button>
+      </div>
+
+      <!-- Pro -->
+      <div class="card pricing-card recommended">
+        <span class="recommended-badge">MOST POPULAR</span>
+        <h3 style="color:var(--neon-blue);">Pro</h3>
+        <div class="price">$9.99<span>/month</span></div>
+        <ul class="features-list">
+          <li>Everything in Free</li>
+          <li>Advanced domain analysis</li>
+          <li>WHOIS & DNS lookup</li>
+          <li>SSL certificate inspection</li>
+          <li>Downloadable PDF reports</li>
+          <li>Priority support</li>
+          <li>Cancel anytime</li>
+        </ul>
+        <button class="btn btn-primary" style="width:100%;" id="pro-btn" onclick="subscribePro()">
+          Subscribe — $9.99/mo
+        </button>
+        <div class="secure-badges">
+          <span class="secure-badge">🔒 Secure payment</span>
+          <span class="secure-badge">💳 Powered by Stripe</span>
+        </div>
+      </div>
+
+      <!-- Enterprise -->
+      <div class="card pricing-card">
+        <h3 style="color:var(--text-primary);">Enterprise</h3>
+        <div class="price">$49.99<span>/month</span></div>
+        <ul class="features-list">
+          <li>Everything in Pro</li>
+          <li>Automated email monitoring</li>
+          <li>Real-time security alerts</li>
+          <li>API access</li>
+          <li>Team management</li>
+          <li>Custom integrations</li>
+        </ul>
+        <button class="btn btn-secondary" style="width:100%;" disabled>Coming Soon</button>
+      </div>
+    </div>
+
+    <!-- Domain Analysis (Premium Feature) -->
+    <div class="card" style="max-width:700px;margin:0 auto;">
+      <div class="card-header">
+        <h3 class="card-title">🔬 Advanced Domain Analysis</h3>
+        <span class="badge badge-premium">PRO</span>
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <input type="text" id="domain-input" class="form-control" placeholder="example.com" style="flex:1;">
+        <button class="btn btn-primary" onclick="analyzeDomain()">Analyze Domain</button>
+      </div>
+      <div id="domain-result" style="display:none;margin-top:16px;"></div>
+    </div>
+  </main>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/premium.js"></script>
+  <script>
+    requireAuth();
+    renderNav();
+    checkPremiumStatus();
+
+    // Handle redirect from Stripe
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('success') === '1') {
+      showBanner('✅ Payment successful! Your Pro account is now active.', 'success');
+      // Refresh user token to get updated is_premium
+      refreshUserData();
+    } else if (params.get('canceled') === '1') {
+      showBanner('Payment was canceled. You can try again anytime.', 'warning');
+    }
+
+    function showBanner(msg, type) {
+      const el = document.getElementById('alert-banner');
+      const colors = { success: 'var(--neon-green)', warning: '#f59e0b', error: 'var(--neon-red)' };
+      el.style.display = 'block';
+      el.innerHTML = `<div style="padding:14px 20px;border-radius:8px;border:1px solid ${colors[type]};color:${colors[type]};background:rgba(0,0,0,.2);font-size:14px;">${msg}</div>`;
+    }
+
+    async function refreshUserData() {
+      try {
+        const data = await apiRequest('/api/premium/status');
+        const user = getUser();
+        if (user && data.is_premium) {
+          user.is_premium = 1;
+          localStorage.setItem('user', JSON.stringify(user));
+        }
+        setTimeout(() => checkPremiumStatus(), 500);
+      } catch(e) {}
+    }
+
+    async function checkPremiumStatus() {
+      try {
+        const data = await apiRequest('/api/premium/status');
+        const section = document.getElementById('status-section');
+        const proBtn = document.getElementById('pro-btn');
+
+        if (data.is_premium && data.subscription) {
+          const sub = data.subscription;
+          const expires = sub.expires_at ? new Date(sub.expires_at).toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' }) : '—';
+          const isCanceling = sub.status === 'canceled';
+
+          section.style.display = 'block';
+          section.innerHTML = `
+            <div class="status-box ${isCanceling ? 'status-canceled' : 'status-active'}" style="text-align:left;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+                <div>
+                  <span style="font-size:13px;color:var(--text-muted);">Current Plan</span><br>
+                  <strong style="font-size:18px;color:${isCanceling ? 'var(--neon-red)' : 'var(--neon-green)'};">
+                    ${isCanceling ? '⚠️ Pro (Canceling)' : '✅ Pro — Active'}
+                  </strong><br>
+                  <span style="font-size:13px;color:var(--text-muted);">${isCanceling ? 'Access until' : 'Renews on'}: ${expires}</span>
+                </div>
+                ${!isCanceling ? `<button class="btn-cancel" onclick="cancelSubscription()">Cancel Subscription</button>` : '<span style="font-size:13px;color:var(--neon-red);">Will not renew</span>'}
+              </div>
+            </div>
+          `;
+
+          // Hide subscribe button if already premium
+          if (proBtn) {
+            proBtn.textContent = isCanceling ? 'Reactivate' : '✅ Active Plan';
+            proBtn.disabled = !isCanceling;
+            if (!isCanceling) proBtn.classList.replace('btn-primary', 'btn-secondary');
+          }
+        }
+      } catch(e) {}
+    }
+  </script>
+</body>
+</html>

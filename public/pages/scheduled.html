@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scheduled Scans — PhishEye</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+
+  <main class="container" style="padding-top:100px;max-width:800px;margin:0 auto;">
+    <h1 style="color:var(--neon-blue);margin-bottom:8px;">📅 Scheduled Scans</h1>
+    <p style="color:var(--text-secondary);margin-bottom:32px;">
+      Automatically scan up to 10 URLs on a daily, weekly, or monthly schedule. Maximum 5 active schedules.
+    </p>
+
+    <!-- Create schedule form -->
+    <div class="card" style="margin-bottom:24px;">
+      <h2 style="margin-bottom:16px;">New Schedule</h2>
+      <form onsubmit="createSchedule(event)">
+        <div style="margin-bottom:12px;">
+          <input type="text" id="sched-name" placeholder="Schedule name (e.g. Daily Brand Scan)" maxlength="100"
+                 style="width:100%;padding:12px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-primary);border-radius:4px;" />
+        </div>
+        <div style="margin-bottom:12px;">
+          <textarea id="sched-urls" placeholder="Enter URLs to scan (one per line, max 10)" rows="5"
+                    style="width:100%;padding:12px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-primary);border-radius:4px;font-family:monospace;resize:vertical;"></textarea>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;">
+          <select id="sched-freq" style="flex:1;padding:12px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-primary);border-radius:4px;">
+            <option value="daily">Daily</option>
+            <option value="weekly" selected>Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+          <button type="submit" class="btn btn-primary">Create</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Schedules list -->
+    <div class="card">
+      <h2 style="margin-bottom:16px;">Your Schedules <span id="count-badge" style="font-size:14px;color:var(--text-secondary);font-weight:normal;"></span></h2>
+      <div id="schedules-list">
+        <p style="color:var(--text-muted);">Loading...</p>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    requireAuth();
+    renderNav();
+    loadSchedules();
+
+    async function loadSchedules() {
+      try {
+        const data = await apiRequest('/api/scheduled-scans');
+        const list = document.getElementById('schedules-list');
+        const badge = document.getElementById('count-badge');
+        const active = data.schedules.filter(s => s.is_active).length;
+        badge.textContent = `(${active}/5 active)`;
+
+        if (!data.schedules.length) {
+          list.innerHTML = '<p style="color:var(--text-muted);">No schedules created yet.</p>';
+          return;
+        }
+
+        list.innerHTML = data.schedules.map(s => {
+          const urls = typeof s.urls === 'string' ? JSON.parse(s.urls) : s.urls;
+          const statusColor = s.is_active ? 'var(--neon-green)' : 'var(--text-muted)';
+          return `
+            <div style="padding:16px 0;border-bottom:1px solid var(--border-color);">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <div>
+                  <strong style="color:var(--text-primary);">${escapeHtml(s.name)}</strong>
+                  <span style="margin-left:12px;color:${statusColor};font-size:12px;">${s.is_active ? '● Active' : '○ Paused'}</span>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;"
+                    onclick="toggleSchedule(${s.id}, ${s.is_active})">${s.is_active ? 'Pause' : 'Resume'}</button>
+                  <button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;color:var(--neon-red);"
+                    onclick="deleteSchedule(${s.id}, '${escapeHtml(s.name)}')">Delete</button>
+                </div>
+              </div>
+              <div style="color:var(--text-secondary);font-size:13px;">
+                <span>📆 ${s.frequency}</span>
+                <span style="margin-left:16px;">Next run: ${s.next_run ? new Date(s.next_run).toLocaleString() : '—'}</span>
+                <span style="margin-left:16px;">Last run: ${s.last_run ? new Date(s.last_run).toLocaleString() : 'Never'}</span>
+              </div>
+              <div style="margin-top:8px;">
+                ${urls.map(u => `<div style="font-family:monospace;font-size:12px;color:var(--text-muted);padding:2px 0;">${escapeHtml(u)}</div>`).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (e) {
+        showToast('Failed to load schedules', 'error');
+      }
+    }
+
+    async function createSchedule(event) {
+      event.preventDefault();
+      const name = document.getElementById('sched-name').value.trim();
+      const urlsRaw = document.getElementById('sched-urls').value.trim();
+      const frequency = document.getElementById('sched-freq').value;
+
+      if (!name) { showToast('Enter a schedule name', 'error'); return; }
+      if (!urlsRaw) { showToast('Enter at least one URL', 'error'); return; }
+
+      const urls = urlsRaw.split('\n').map(u => u.trim()).filter(u => u.startsWith('http'));
+      if (!urls.length) { showToast('No valid URLs found (must start with http)', 'error'); return; }
+      if (urls.length > 10) { showToast('Maximum 10 URLs per schedule', 'error'); return; }
+
+      try {
+        await apiRequest('/api/scheduled-scans', {
+          method: 'POST',
+          body: JSON.stringify({ name, urls, frequency })
+        });
+        document.getElementById('sched-name').value = '';
+        document.getElementById('sched-urls').value = '';
+        showToast('Schedule created!', 'success');
+        loadSchedules();
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    async function toggleSchedule(id, currentlyActive) {
+      try {
+        await apiRequest(`/api/scheduled-scans/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ is_active: !currentlyActive })
+        });
+        showToast(currentlyActive ? 'Schedule paused.' : 'Schedule resumed.', 'success');
+        loadSchedules();
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    async function deleteSchedule(id, name) {
+      if (!confirm(`Delete schedule "${name}"?`)) return;
+      try {
+        await apiRequest(`/api/scheduled-scans/${id}`, { method: 'DELETE' });
+        showToast('Schedule deleted.', 'success');
+        loadSchedules();
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+  </script>
+</body>
+</html>

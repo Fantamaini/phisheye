@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin - PhishHunter</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0a0e17; color: #e0e0e0; }
+    .header { background: #111827; padding: 16px 32px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; }
+    .header h1 { color: #00e5ff; font-size: 1.4rem; }
+    .header button { background: #ef4444; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; padding: 24px 32px; }
+    .stat-card { background: #1a1f2e; border-radius: 10px; padding: 20px; text-align: center; border: 1px solid #2a2f3e; }
+    .stat-card h3 { color: #94a3b8; font-size: 0.85rem; margin-bottom: 8px; }
+    .stat-card .value { font-size: 2rem; font-weight: bold; color: #00e5ff; }
+    .container { padding: 0 32px 32px; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .toolbar h2 { color: #f1f5f9; }
+    .btn { padding: 8px 18px; border: none; border-radius: 6px; cursor: pointer; font-size: 0.9rem; }
+    .btn-primary { background: #00e5ff; color: #000; }
+    .btn-danger { background: #ef4444; color: #fff; }
+    .btn-warning { background: #f59e0b; color: #000; }
+    .btn-success { background: #22c55e; color: #000; }
+    .btn-sm { padding: 5px 12px; font-size: 0.8rem; }
+    table { width: 100%; border-collapse: collapse; background: #1a1f2e; border-radius: 10px; overflow: hidden; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #2a2f3e; }
+    th { background: #111827; color: #94a3b8; font-size: 0.85rem; text-transform: uppercase; }
+    td { font-size: 0.9rem; }
+    .badge { padding: 3px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; }
+    .badge-admin { background: #7c3aed33; color: #a78bfa; }
+    .badge-user { background: #06b6d433; color: #22d3ee; }
+    .badge-blocked { background: #ef444433; color: #f87171; }
+    .badge-active { background: #22c55e33; color: #4ade80; }
+    .actions { display: flex; gap: 6px; }
+    .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 100; justify-content: center; align-items: center; }
+    .modal-overlay.active { display: flex; }
+    .modal { background: #1a1f2e; border-radius: 12px; padding: 28px; width: 420px; max-width: 90%; border: 1px solid #2a2f3e; }
+    .modal h3 { margin-bottom: 20px; color: #f1f5f9; }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; margin-bottom: 4px; color: #94a3b8; font-size: 0.85rem; }
+    .form-group input, .form-group select { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #2a2f3e; background: #0f1320; color: #e0e0e0; font-size: 0.9rem; }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+    .alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; display: none; }
+    .alert-success { background: #22c55e22; color: #4ade80; border: 1px solid #22c55e44; }
+    .alert-error { background: #ef444422; color: #f87171; border: 1px solid #ef444444; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🛡️ PhishHunter Admin</h1>
+    <div>
+      <a href="/dashboard" style="color:#94a3b8;margin-right:16px;text-decoration:none;">← Dashboard</a>
+      <button onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="stats" id="statsContainer">
+    <div class="stat-card"><h3>Total Users</h3><div class="value" id="statTotal">-</div></div>
+    <div class="stat-card"><h3>Premium</h3><div class="value" id="statPremium">-</div></div>
+    <div class="stat-card"><h3>Blocked</h3><div class="value" id="statBlocked">-</div></div>
+    <div class="stat-card"><h3>Total Scans</h3><div class="value" id="statScans">-</div></div>
+  </div>
+
+  <div class="container">
+    <div id="alertBox" class="alert"></div>
+    <div class="toolbar">
+      <h2>User Management</h2>
+      <button class="btn btn-primary" onclick="openAddModal()">+ Add User</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Premium</th><th>Created</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="usersTable"></tbody>
+    </table>
+  </div>
+
+  <!-- Add/Edit Modal -->
+  <div class="modal-overlay" id="userModal">
+    <div class="modal">
+      <h3 id="modalTitle">Add User</h3>
+      <input type="hidden" id="editUserId">
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="inputUsername" placeholder="username">
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="inputEmail" placeholder="email@example.com">
+      </div>
+      <div class="form-group">
+        <label>Password <span id="pwdHint" style="font-size:0.75rem;color:#64748b;">(required)</span></label>
+        <input type="password" id="inputPassword" placeholder="min 8 characters">
+      </div>
+      <div class="form-group">
+        <label>Role</label>
+        <select id="inputRole"><option value="user">User</option><option value="admin">Admin</option></select>
+      </div>
+      <div class="form-group" id="premiumGroup">
+        <label>Premium</label>
+        <select id="inputPremium"><option value="0">No</option><option value="1">Yes</option></select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" style="background:#374151;color:#e0e0e0;" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveUser()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = '/api/admin';
+    const token = document.cookie.split(';').find(c => c.trim().startsWith('token='))?.split('=')[1]
+      || localStorage.getItem('token');
+
+    const headers = { 'Content-Type': 'application/json' };
+
+    function showAlert(msg, type) {
+      const box = document.getElementById('alertBox');
+      box.className = `alert alert-${type}`;
+      box.textContent = msg;
+      box.style.display = 'block';
+      setTimeout(() => box.style.display = 'none', 3000);
+    }
+
+    async function fetchStats() {
+      try {
+        const res = await fetch(`${API}/stats`, { credentials: 'include' });
+        if (res.status === 403) return window.location.href = '/login';
+        const data = await res.json();
+        document.getElementById('statTotal').textContent = data.totalUsers;
+        document.getElementById('statPremium').textContent = data.premiumUsers;
+        document.getElementById('statBlocked').textContent = data.blockedUsers;
+        document.getElementById('statScans').textContent = data.totalScans;
+      } catch (e) { console.error(e); }
+    }
+
+    async function fetchUsers() {
+      try {
+        const res = await fetch(`${API}/users`, { credentials: 'include' });
+        if (res.status === 403) return window.location.href = '/login';
+        const data = await res.json();
+        const tbody = document.getElementById('usersTable');
+        tbody.innerHTML = data.users.map(u => `
+          <tr>
+            <td>${u.id}</td>
+            <td>${u.username}</td>
+            <td>${u.email}</td>
+            <td><span class="badge ${u.role === 'admin' ? 'badge-admin' : 'badge-user'}">${u.role}</span></td>
+            <td><span class="badge ${u.is_blocked ? 'badge-blocked' : 'badge-active'}">${u.is_blocked ? 'Blocked' : 'Active'}</span></td>
+            <td>${u.is_premium ? '⭐' : '-'}</td>
+            <td>${new Date(u.created_at).toLocaleDateString()}</td>
+            <td class="actions">
+              <button class="btn btn-primary btn-sm" onclick="openEditModal(${u.id})">Edit</button>
+              ${u.is_blocked
+                ? `<button class="btn btn-success btn-sm" onclick="unblockUser(${u.id})">Unblock</button>`
+                : `<button class="btn btn-warning btn-sm" onclick="blockUser(${u.id})">Block</button>`}
+              <button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id}, '${u.username}')">Delete</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (e) { console.error(e); }
+    }
+
+    function openAddModal() {
+      document.getElementById('modalTitle').textContent = 'Add User';
+      document.getElementById('editUserId').value = '';
+      document.getElementById('inputUsername').value = '';
+      document.getElementById('inputEmail').value = '';
+      document.getElementById('inputPassword').value = '';
+      document.getElementById('inputRole').value = 'user';
+      document.getElementById('inputPremium').value = '0';
+      document.getElementById('pwdHint').textContent = '(required)';
+      document.getElementById('userModal').classList.add('active');
+    }
+
+    async function openEditModal(id) {
+      const res = await fetch(`${API}/users/${id}`, { credentials: 'include' });
+      const data = await res.json();
+      const u = data.user;
+      document.getElementById('modalTitle').textContent = 'Edit User';
+      document.getElementById('editUserId').value = u.id;
+      document.getElementById('inputUsername').value = u.username;
+      document.getElementById('inputEmail').value = u.email;
+      document.getElementById('inputPassword').value = '';
+      document.getElementById('inputRole').value = u.role;
+      document.getElementById('inputPremium').value = u.is_premium ? '1' : '0';
+      document.getElementById('pwdHint').textContent = '(leave blank to keep current)';
+      document.getElementById('userModal').classList.add('active');
+    }
+
+    function closeModal() {
+      document.getElementById('userModal').classList.remove('active');
+    }
+
+    async function saveUser() {
+      const id = document.getElementById('editUserId').value;
+      const body = {
+        username: document.getElementById('inputUsername').value,
+        email: document.getElementById('inputEmail').value,
+        role: document.getElementById('inputRole').value,
+        is_premium: parseInt(document.getElementById('inputPremium').value),
+      };
+      const pwd = document.getElementById('inputPassword').value;
+      if (pwd) body.password = pwd;
+
+      const isEdit = !!id;
+      const url = isEdit ? `${API}/users/${id}` : `${API}/users`;
+      const method = isEdit ? 'PUT' : 'POST';
+
+      if (!isEdit && !pwd) return showAlert('Password is required.', 'error');
+
+      const res = await fetch(url, { method, headers, credentials: 'include', body: JSON.stringify(body) });
+      const data = await res.json();
+
+      if (res.ok) {
+        showAlert(data.message, 'success');
+        closeModal();
+        fetchUsers();
+        fetchStats();
+      } else {
+        showAlert(data.error, 'error');
+      }
+    }
+
+    async function deleteUser(id, name) {
+      if (!confirm(`Delete user "${name}"? This cannot be undone.`)) return;
+      const res = await fetch(`${API}/users/${id}`, { method: 'DELETE', credentials: 'include' });
+      const data = await res.json();
+      if (res.ok) { showAlert(data.message, 'success'); fetchUsers(); fetchStats(); }
+      else showAlert(data.error, 'error');
+    }
+
+    async function blockUser(id) {
+      const res = await fetch(`${API}/users/${id}/block`, { method: 'PATCH', credentials: 'include' });
+      const data = await res.json();
+      if (res.ok) { showAlert(data.message, 'success'); fetchUsers(); fetchStats(); }
+      else showAlert(data.error, 'error');
+    }
+
+    async function unblockUser(id) {
+      const res = await fetch(`${API}/users/${id}/unblock`, { method: 'PATCH', credentials: 'include' });
+      const data = await res.json();
+      if (res.ok) { showAlert(data.message, 'success'); fetchUsers(); fetchStats(); }
+      else showAlert(data.error, 'error');
+    }
+
+    function logout() {
+      fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).then(() => {
+        window.location.href = '/login';
+      });
+    }
+
+    // Init
+    fetchStats();
+    fetchUsers();
+  </script>
+</body>
+</html>

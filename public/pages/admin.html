@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel — PhishEye</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <nav class="navbar" id="main-nav"></nav>
+
+  <main class="page-content container">
+    <div class="page-header">
+      <h1>⚙️ Admin Dashboard</h1>
+      <p>Platform management and threat statistics</p>
+    </div>
+
+    <!-- Admin Stats -->
+    <div class="grid grid-4" style="margin-bottom:24px">
+      <div class="card stat-card">
+        <div class="stat-icon">👥</div>
+        <div class="stat-value" id="admin-total-users">0</div>
+        <div class="stat-label">Total Users</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-icon">🔍</div>
+        <div class="stat-value" id="admin-total-scans">0</div>
+        <div class="stat-label">Total Scans</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-icon">🚨</div>
+        <div class="stat-value" id="admin-phishing-detected">0</div>
+        <div class="stat-label">Phishing Detected</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-icon">⭐</div>
+        <div class="stat-value" id="admin-premium-users">0</div>
+        <div class="stat-label">Premium Users</div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="grid grid-2" style="margin-bottom:24px">
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">📈 Scan Trend (30 Days)</h3></div>
+        <div class="chart-container"><canvas id="admin-trend-chart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">🚨 Top Phishing Domains</h3></div>
+        <div class="chart-container"><canvas id="admin-domains-chart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Users Table -->
+    <div class="card" style="margin-bottom:24px">
+      <div class="card-header"><h3 class="card-title">👥 All Users</h3></div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Username</th><th>Email</th><th>Role</th><th>Score</th><th>Premium</th><th>Joined</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="admin-users-table"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Recent Scans -->
+    <div class="card" style="margin-bottom:24px">
+      <div class="card-header"><h3 class="card-title">🔍 Recent Scans (All Users)</h3></div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr><th>User</th><th>URL</th><th>Score</th><th>Classification</th><th>Date</th></tr>
+          </thead>
+          <tbody id="admin-scans-table"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Phishing Simulations -->
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">🎯 Phishing Simulations</h3>
+        <button type="button" class="btn btn-sm btn-primary" onclick="toggleSimForm()">+ New Simulation</button>
+      </div>
+
+      <!-- Create form (hidden by default) -->
+      <div id="sim-form" style="display:none;padding:16px 0;border-bottom:1px solid var(--border-color);">
+        <div style="margin-bottom:10px;">
+          <input type="text" id="sim-subject" placeholder="Email subject"
+                 style="width:100%;padding:10px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-primary);border-radius:4px;" />
+        </div>
+        <div style="margin-bottom:10px;">
+          <textarea id="sim-body" rows="6" placeholder="Email HTML body. Use {{track_link}} where the tracking link should appear."
+                    style="width:100%;padding:10px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-primary);border-radius:4px;font-family:monospace;resize:vertical;"></textarea>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">
+          <label style="color:var(--text-secondary);">Target:</label>
+          <label><input type="radio" name="sim-target" value="all" checked /> All users</label>
+          <label><input type="radio" name="sim-target" value="specific" /> Specific IDs</label>
+          <input type="text" id="sim-target-ids" placeholder="User IDs (comma-separated)"
+                 style="flex:1;padding:8px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-primary);border-radius:4px;display:none;" />
+        </div>
+        <button type="button" class="btn btn-primary" onclick="createSimulation()">Send Simulation</button>
+        <button type="button" class="btn btn-secondary" onclick="toggleSimForm()" style="margin-left:8px;">Cancel</button>
+      </div>
+
+      <div id="simulations-list" style="margin-top:8px;">
+        <p style="color:var(--text-muted);padding:12px 0;">Loading...</p>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/admin.js"></script>
+  <script>
+    // Simulations management
+    document.querySelector('input[name="sim-target"][value="specific"]')?.addEventListener('change', function() {
+      document.getElementById('sim-target-ids').style.display = 'block';
+    });
+    document.querySelector('input[name="sim-target"][value="all"]')?.addEventListener('change', function() {
+      document.getElementById('sim-target-ids').style.display = 'none';
+    });
+
+    function toggleSimForm() {
+      const form = document.getElementById('sim-form');
+      form.style.display = form.style.display === 'none' ? 'block' : 'none';
+    }
+
+    async function loadSimulations() {
+      try {
+        const data = await apiRequest('/api/admin/simulations');
+        const list = document.getElementById('simulations-list');
+        if (!data.simulations.length) {
+          list.innerHTML = '<p style="color:var(--text-muted);padding:12px 0;">No simulations yet.</p>';
+          return;
+        }
+        list.innerHTML = `
+          <table style="width:100%;border-collapse:collapse;margin-top:8px;">
+            <thead><tr style="color:var(--text-secondary);font-size:13px;text-align:left;">
+              <th style="padding:8px;">Subject</th>
+              <th style="padding:8px;">Target</th>
+              <th style="padding:8px;text-align:right;">Clicks</th>
+              <th style="padding:8px;text-align:right;">Unique</th>
+              <th style="padding:8px;">Date</th>
+            </tr></thead>
+            <tbody>
+              ${data.simulations.map(s => `
+                <tr style="border-top:1px solid var(--border-color);">
+                  <td style="padding:10px 8px;color:var(--text-primary);">${escHtml(s.subject)}</td>
+                  <td style="padding:10px 8px;color:var(--text-secondary);">${s.target_type}</td>
+                  <td style="padding:10px 8px;text-align:right;color:var(--neon-red);">${s.total_clicks}</td>
+                  <td style="padding:10px 8px;text-align:right;color:var(--text-secondary);">${s.unique_clickers}</td>
+                  <td style="padding:10px 8px;color:var(--text-muted);font-size:12px;">${new Date(s.created_at).toLocaleDateString()}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } catch (e) { /* non-critical for admin */ }
+    }
+
+    async function createSimulation() {
+      const subject = document.getElementById('sim-subject').value.trim();
+      const body = document.getElementById('sim-body').value.trim();
+      const target_type = document.querySelector('input[name="sim-target"]:checked').value;
+      const idsRaw = document.getElementById('sim-target-ids').value;
+
+      if (!subject || !body) { showToast('Subject and body are required.', 'error'); return; }
+
+      const payload = { subject, body, target_type };
+      if (target_type === 'specific') {
+        const ids = idsRaw.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n));
+        if (!ids.length) { showToast('Enter at least one valid user ID.', 'error'); return; }
+        payload.target_user_ids = ids;
+      }
+
+      try {
+        const data = await apiRequest('/api/admin/simulations', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        showToast(`Simulation sent to ${data.targets} users.`, 'success');
+        document.getElementById('sim-form').style.display = 'none';
+        document.getElementById('sim-subject').value = '';
+        document.getElementById('sim-body').value = '';
+        loadSimulations();
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    function escHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    document.addEventListener('DOMContentLoaded', loadSimulations);
+  </script>
+</body>
+</html>

@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings — PhishEye</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+
+  <main class="container" style="padding-top:100px;max-width:700px;margin:0 auto;">
+    <h1 style="color:var(--neon-blue);margin-bottom:32px;">⚙️ Account Settings</h1>
+
+    <!-- 2FA Section -->
+    <div class="card" style="margin-bottom:24px;">
+      <h2>Two-Factor Authentication (2FA)</h2>
+      <p style="color:var(--text-secondary);margin:8px 0 16px;">
+        Protect your account with a time-based one-time password (TOTP) using Google Authenticator or Authy.
+      </p>
+
+      <div id="totp-status"></div>
+
+      <!-- Setup flow -->
+      <div id="totp-setup-section" style="display:none;">
+        <p style="color:var(--text-secondary);">Scan this QR code with your authenticator app:</p>
+        <div style="text-align:center;margin:16px 0;">
+          <img id="qr-code" src="" alt="2FA QR Code" style="max-width:200px;border-radius:8px;" />
+        </div>
+        <p style="color:var(--text-muted);font-size:12px;text-align:center;" id="totp-secret-display"></p>
+        <div style="margin-top:16px;">
+          <input type="text" id="totp-confirm-code" placeholder="Enter 6-digit code to confirm"
+                 maxlength="6" pattern="[0-9]{6}"
+                 style="width:100%;padding:12px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-primary);border-radius:4px;font-family:monospace;font-size:18px;letter-spacing:8px;text-align:center;" />
+          <button type="button" class="btn btn-primary" onclick="confirm2FA()" style="width:100%;margin-top:8px;">Confirm &amp; Enable 2FA</button>
+          <button type="button" class="btn btn-secondary" onclick="cancelSetup()" style="width:100%;margin-top:8px;">Cancel</button>
+        </div>
+      </div>
+
+      <!-- Disable flow -->
+      <div id="totp-disable-section" style="display:none;">
+        <p style="color:var(--neon-red);">Enter your current 2FA code to disable it:</p>
+        <input type="text" id="totp-disable-code" placeholder="6-digit code"
+               maxlength="6" pattern="[0-9]{6}"
+               style="width:100%;padding:12px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-primary);border-radius:4px;font-family:monospace;font-size:18px;letter-spacing:8px;text-align:center;" />
+        <button type="button" class="btn btn-danger" onclick="disable2FA()" style="width:100%;margin-top:8px;background:#ff4444;">Disable 2FA</button>
+        <button type="button" class="btn btn-secondary" onclick="cancelDisable()" style="width:100%;margin-top:8px;">Cancel</button>
+      </div>
+
+      <div id="totp-buttons"></div>
+    </div>
+
+    <!-- API Keys Section -->
+    <div class="card" style="margin-bottom:24px;">
+      <h2>API Keys</h2>
+      <p style="color:var(--text-secondary);margin:8px 0 16px;">
+        Use API keys to authenticate programmatic access. Each key is shown only once at creation.
+      </p>
+      <div style="display:flex;gap:12px;margin-bottom:16px;">
+        <input type="text" id="apikey-name" placeholder="Key name (e.g. My Script)"
+               style="flex:1;padding:10px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-primary);border-radius:4px;" />
+        <button type="button" class="btn btn-primary" onclick="createApiKey()">Create Key</button>
+      </div>
+      <div id="new-key-display" style="display:none;padding:12px;background:rgba(0,255,136,0.08);border:1px solid var(--neon-green);border-radius:6px;margin-bottom:16px;">
+        <p style="color:var(--neon-green);font-size:13px;margin-bottom:6px;">⚠️ Copy this key now — it will not be shown again:</p>
+        <code id="new-key-value" style="word-break:break-all;font-size:13px;color:var(--text-primary);"></code>
+      </div>
+      <div id="api-keys-list"><p style="color:var(--text-muted);">Loading...</p></div>
+    </div>
+
+    <!-- Webhooks Section -->
+    <div class="card" style="margin-bottom:24px;">
+      <h2>Webhooks</h2>
+      <p style="color:var(--text-secondary);margin:8px 0 16px;">
+        Receive real-time scan events via HTTPS POST. Maximum 5 active webhooks.
+      </p>
+      <form onsubmit="createWebhook(event)" style="margin-bottom:16px;">
+        <div style="margin-bottom:10px;">
+          <input type="url" id="wh-url" placeholder="https://your-server.com/webhook"
+                 style="width:100%;padding:10px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-primary);border-radius:4px;" />
+        </div>
+        <div style="margin-bottom:10px;">
+          <label style="color:var(--text-secondary);font-size:13px;display:block;margin-bottom:6px;">Events to receive:</label>
+          <div style="display:flex;gap:16px;flex-wrap:wrap;">
+            <label><input type="checkbox" value="scan.complete" class="wh-event" checked /> scan.complete</label>
+            <label><input type="checkbox" value="scan.phishing" class="wh-event" checked /> scan.phishing</label>
+            <label><input type="checkbox" value="alert.new" class="wh-event" /> alert.new</label>
+            <label><input type="checkbox" value="bulk.complete" class="wh-event" /> bulk.complete</label>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Add Webhook</button>
+      </form>
+      <div id="webhooks-list"><p style="color:var(--text-muted);">Loading...</p></div>
+    </div>
+
+    <!-- Password Change Section -->
+    <div class="card">
+      <h2>Change Password</h2>
+      <form onsubmit="changePassword(event)" style="margin-top:16px;">
+        <div style="margin-bottom:12px;">
+          <input type="password" id="new-password" placeholder="New password (min. 8 characters)"
+                 style="width:100%;padding:12px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-primary);border-radius:4px;" />
+        </div>
+        <div style="margin-bottom:12px;">
+          <input type="password" id="confirm-password" placeholder="Confirm new password"
+                 style="width:100%;padding:12px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-primary);border-radius:4px;" />
+        </div>
+        <button type="submit" class="btn btn-primary">Update Password</button>
+      </form>
+    </div>
+  </main>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    requireAuth();
+    renderNav();
+    loadSettings();
+    loadApiKeys();
+    loadWebhooks();
+
+    async function loadSettings() {
+      try {
+        const data = await apiRequest('/api/auth/me');
+        const user = data.user;
+        const statusEl = document.getElementById('totp-status');
+        const buttonsEl = document.getElementById('totp-buttons');
+
+        if (user.totp_enabled) {
+          statusEl.innerHTML = '<div style="color:var(--neon-green);padding:8px 0;">✅ 2FA is currently <strong>enabled</strong></div>';
+          buttonsEl.innerHTML = '<button class="btn btn-secondary" onclick="showDisableSection()">Disable 2FA</button>';
+        } else {
+          statusEl.innerHTML = '<div style="color:var(--text-secondary);padding:8px 0;">⚠️ 2FA is currently <strong>disabled</strong></div>';
+          buttonsEl.innerHTML = '<button class="btn btn-primary" onclick="setup2FA()">Enable 2FA</button>';
+        }
+      } catch (e) {
+        showToast('Failed to load settings', 'error');
+      }
+    }
+
+    async function setup2FA() {
+      try {
+        const data = await apiRequest('/api/auth/2fa/setup', { method: 'POST' });
+        document.getElementById('qr-code').src = data.qrCode;
+        document.getElementById('totp-secret-display').textContent = `Manual key: ${data.secret}`;
+        document.getElementById('totp-setup-section').style.display = 'block';
+        document.getElementById('totp-buttons').style.display = 'none';
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    async function confirm2FA() {
+      const code = document.getElementById('totp-confirm-code').value.trim();
+      if (code.length !== 6) { showToast('Enter a 6-digit code', 'error'); return; }
+      try {
+        await apiRequest('/api/auth/2fa/confirm', { method: 'POST', body: JSON.stringify({ code }) });
+        showToast('2FA enabled successfully!', 'success');
+        document.getElementById('totp-setup-section').style.display = 'none';
+        loadSettings();
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    function cancelSetup() {
+      document.getElementById('totp-setup-section').style.display = 'none';
+      document.getElementById('totp-buttons').style.display = 'block';
+    }
+
+    function showDisableSection() {
+      document.getElementById('totp-disable-section').style.display = 'block';
+      document.getElementById('totp-buttons').style.display = 'none';
+    }
+
+    function cancelDisable() {
+      document.getElementById('totp-disable-section').style.display = 'none';
+      document.getElementById('totp-buttons').style.display = 'block';
+    }
+
+    async function disable2FA() {
+      const code = document.getElementById('totp-disable-code').value.trim();
+      if (code.length !== 6) { showToast('Enter a 6-digit code', 'error'); return; }
+      try {
+        await apiRequest('/api/auth/2fa/disable', { method: 'POST', body: JSON.stringify({ code }) });
+        showToast('2FA disabled.', 'success');
+        document.getElementById('totp-disable-section').style.display = 'none';
+        loadSettings();
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    async function changePassword(event) {
+      event.preventDefault();
+      const password = document.getElementById('new-password').value;
+      const confirm = document.getElementById('confirm-password').value;
+      if (password !== confirm) { showToast('Passwords do not match', 'error'); return; }
+      if (password.length < 8) { showToast('Password must be at least 8 characters', 'error'); return; }
+      showToast('Password change requires reset email flow — use Forgot Password', 'info');
+    }
+
+    // ── API Keys ──
+
+    async function loadApiKeys() {
+      try {
+        const data = await apiRequest('/api/user/api-keys');
+        const list = document.getElementById('api-keys-list');
+        if (!data.keys.length) {
+          list.innerHTML = '<p style="color:var(--text-muted);">No API keys yet.</p>';
+          return;
+        }
+        list.innerHTML = data.keys.map(k => `
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border-color);">
+            <div>
+              <strong style="color:var(--text-primary);">${escHtml(k.name)}</strong>
+              <span style="margin-left:10px;font-size:12px;color:${k.is_active ? 'var(--neon-green)' : 'var(--text-muted)'};">${k.is_active ? 'Active' : 'Revoked'}</span>
+              ${k.last_used_at ? `<span style="margin-left:10px;font-size:12px;color:var(--text-muted);">Last used: ${new Date(k.last_used_at).toLocaleDateString()}</span>` : ''}
+            </div>
+            <button type="button" class="btn btn-secondary" style="padding:4px 12px;font-size:12px;"
+              onclick="revokeApiKey(${k.id}, '${escHtml(k.name)}')">Revoke</button>
+          </div>
+        `).join('');
+      } catch (e) {
+        showToast('Failed to load API keys', 'error');
+      }
+    }
+
+    async function createApiKey() {
+      const name = document.getElementById('apikey-name').value.trim();
+      if (!name) { showToast('Enter a key name', 'error'); return; }
+      try {
+        const data = await apiRequest('/api/user/api-keys', {
+          method: 'POST',
+          body: JSON.stringify({ name })
+        });
+        document.getElementById('apikey-name').value = '';
+        document.getElementById('new-key-value').textContent = data.key;
+        document.getElementById('new-key-display').style.display = 'block';
+        showToast('API key created — copy it now!', 'success');
+        loadApiKeys();
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    async function revokeApiKey(id, name) {
+      if (!confirm(`Revoke key "${name}"? This cannot be undone.`)) return;
+      try {
+        await apiRequest(`/api/user/api-keys/${id}`, { method: 'DELETE' });
+        showToast('Key revoked.', 'success');
+        loadApiKeys();
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    // ── Webhooks ──
+
+    async function loadWebhooks() {
+      try {
+        const data = await apiRequest('/api/webhooks');
+        const list = document.getElementById('webhooks-list');
+        if (!data.webhooks.length) {
+          list.innerHTML = '<p style="color:var(--text-muted);">No webhooks configured yet.</p>';
+          return;
+        }
+        list.innerHTML = data.webhooks.map(w => {
+          const events = typeof w.events === 'string' ? JSON.parse(w.events) : w.events;
+          return `
+            <div style="padding:12px 0;border-bottom:1px solid var(--border-color);">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <div style="font-family:monospace;font-size:13px;color:var(--text-primary);word-break:break-all;">${escHtml(w.url)}</div>
+                <div style="display:flex;gap:8px;margin-left:12px;flex-shrink:0;">
+                  <button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:12px;"
+                    onclick="toggleWebhook(${w.id}, ${w.is_active})">${w.is_active ? 'Pause' : 'Resume'}</button>
+                  <button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:12px;"
+                    onclick="deleteWebhook(${w.id})">Delete</button>
+                </div>
+              </div>
+              <div style="margin-top:6px;font-size:12px;color:var(--text-muted);">Events: ${(events || []).join(', ')}</div>
+            </div>
+          `;
+        }).join('');
+      } catch (e) {
+        showToast('Failed to load webhooks', 'error');
+      }
+    }
+
+    async function createWebhook(event) {
+      event.preventDefault();
+      const url = document.getElementById('wh-url').value.trim();
+      if (!url.startsWith('https://')) { showToast('Webhook URL must start with https://', 'error'); return; }
+      const events = Array.from(document.querySelectorAll('.wh-event:checked')).map(cb => cb.value);
+      if (!events.length) { showToast('Select at least one event', 'error'); return; }
+      try {
+        const data = await apiRequest('/api/webhooks', {
+          method: 'POST',
+          body: JSON.stringify({ url, events })
+        });
+        document.getElementById('wh-url').value = '';
+        showToast(`Webhook created. Secret: ${data.secret.substring(0, 16)}... (shown once)`, 'success');
+        loadWebhooks();
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    async function toggleWebhook(id, currentlyActive) {
+      try {
+        await apiRequest(`/api/webhooks/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ is_active: !currentlyActive })
+        });
+        loadWebhooks();
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    async function deleteWebhook(id) {
+      if (!confirm('Delete this webhook?')) return;
+      try {
+        await apiRequest(`/api/webhooks/${id}`, { method: 'DELETE' });
+        showToast('Webhook deleted.', 'success');
+        loadWebhooks();
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    function escHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phish or Legit? — PhishEye</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    .challenge-box {
+      background: var(--bg-card);
+      border: 2px solid var(--border-color);
+      border-radius: 12px;
+      padding: 32px;
+      margin: 24px 0;
+      text-align: center;
+    }
+    .challenge-content {
+      font-family: monospace;
+      font-size: 16px;
+      word-break: break-all;
+      color: var(--text-primary);
+      margin: 16px 0;
+      padding: 16px;
+      background: var(--bg-input);
+      border-radius: 6px;
+      line-height: 1.6;
+    }
+    .verdict-box {
+      padding: 20px;
+      border-radius: 8px;
+      margin: 20px 0;
+      text-align: center;
+    }
+    .verdict-correct { background: rgba(0, 255, 136, 0.1); border: 1px solid var(--neon-green); }
+    .verdict-wrong   { background: rgba(255, 68, 68, 0.1); border: 1px solid var(--neon-red); }
+    .btn-answer { width: 48%; padding: 16px; font-size: 16px; }
+    .score-bar { display: flex; gap: 4px; margin-bottom: 8px; }
+    .score-dot { width: 20px; height: 20px; border-radius: 50%; background: var(--border-color); }
+    .score-dot.correct { background: var(--neon-green); }
+    .score-dot.wrong   { background: var(--neon-red); }
+    .tab-btn { padding:10px 24px;border:none;background:var(--bg-card);color:var(--text-secondary);cursor:pointer;border-radius:4px; }
+    .tab-btn.active { background:var(--neon-blue);color:#000; }
+  </style>
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+
+  <main class="container" style="padding-top:100px;max-width:700px;margin:0 auto;">
+    <h1 style="color:var(--neon-blue);margin-bottom:8px;">🎮 Phish or Legit?</h1>
+    <p style="color:var(--text-secondary);margin-bottom:24px;">Train your eye — can you spot phishing from legitimate content?</p>
+
+    <!-- Tabs -->
+    <div style="display:flex;gap:8px;margin-bottom:24px;">
+      <button class="tab-btn active" onclick="showTab('play')">Play</button>
+      <button class="tab-btn" onclick="showTab('board')">Leaderboard</button>
+    </div>
+
+    <!-- Play Tab -->
+    <div id="tab-play">
+      <!-- Score tracker -->
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+        <div id="score-dots" class="score-bar"></div>
+        <span id="score-text" style="color:var(--text-secondary);font-size:14px;">0 / 0</span>
+      </div>
+
+      <div id="game-area">
+        <div class="challenge-box">
+          <p style="color:var(--text-muted);">Click "Start" to begin!</p>
+        </div>
+        <div style="text-align:center;">
+          <button class="btn btn-primary" style="padding:14px 40px;font-size:16px;" onclick="startGame()">Start Quiz</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Leaderboard Tab -->
+    <div id="tab-board" style="display:none;">
+      <div class="card">
+        <h2 style="margin-bottom:16px;">🏆 Top Players</h2>
+        <div id="leaderboard-content"><p style="color:var(--text-muted);">Loading...</p></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    requireAuth();
+    renderNav();
+
+    let sessionId = null;
+    let seenIds = [];
+    let score = 0;
+    let total = 0;
+    let currentChallenge = null;
+    let answered = false;
+
+    function showTab(tab) {
+      document.getElementById('tab-play').style.display = tab === 'play' ? 'block' : 'none';
+      document.getElementById('tab-board').style.display = tab === 'board' ? 'block' : 'none';
+      document.querySelectorAll('.tab-btn').forEach((b, i) => {
+        b.classList.toggle('active', (i === 0 && tab === 'play') || (i === 1 && tab === 'board'));
+      });
+      if (tab === 'board') loadLeaderboard();
+    }
+
+    async function loadLeaderboard() {
+      try {
+        const data = await apiRequest('/api/game/leaderboard');
+        const me = (await apiRequest('/api/auth/me')).user;
+        const el = document.getElementById('leaderboard-content');
+        if (!data.leaderboard.length) {
+          el.innerHTML = '<p style="color:var(--text-muted);">No scores yet — be the first!</p>';
+          return;
+        }
+        el.innerHTML = `
+          <table style="width:100%;border-collapse:collapse;">
+            <thead><tr style="color:var(--text-secondary);font-size:13px;text-align:left;">
+              <th style="padding:8px 4px;">#</th>
+              <th style="padding:8px 4px;">Player</th>
+              <th style="padding:8px 4px;text-align:right;">Best Score</th>
+              <th style="padding:8px 4px;text-align:right;">Answered</th>
+            </tr></thead>
+            <tbody>
+              ${data.leaderboard.map((r, i) => `
+                <tr style="${r.username === me.username ? 'background:rgba(0,212,255,0.08);font-weight:600;' : ''}border-bottom:1px solid var(--border-color);">
+                  <td style="padding:10px 4px;color:var(--text-muted);">${i + 1}</td>
+                  <td style="padding:10px 4px;color:var(--text-primary);">${escapeHtml(r.username)}${r.username === me.username ? ' 👈' : ''}</td>
+                  <td style="padding:10px 4px;text-align:right;color:var(--neon-green);">${r.best_score}</td>
+                  <td style="padding:10px 4px;text-align:right;color:var(--text-secondary);">${r.total_answered}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } catch (e) {
+        document.getElementById('leaderboard-content').innerHTML = '<p style="color:var(--neon-red);">Failed to load</p>';
+      }
+    }
+
+    async function startGame() {
+      sessionId = null;
+      seenIds = [];
+      score = 0;
+      total = 0;
+      updateScoreDisplay();
+      await loadChallenge();
+    }
+
+    async function loadChallenge() {
+      try {
+        const data = await apiRequest(`/api/game/challenge?exclude=${seenIds.join(',')}`);
+        if (data.done) {
+          showFinalScore();
+          return;
+        }
+        currentChallenge = data;
+        seenIds.push(data.id);
+        answered = false;
+        renderChallenge(data);
+      } catch (e) {
+        showToast('Failed to load challenge', 'error');
+      }
+    }
+
+    function renderChallenge(challenge) {
+      const area = document.getElementById('game-area');
+      const typeLabel = challenge.type === 'url' ? '🔗 URL' : '📧 Email snippet';
+      area.innerHTML = `
+        <div class="challenge-box">
+          <p style="color:var(--text-secondary);font-size:13px;margin-bottom:8px;">${typeLabel} — is this phishing or legitimate?</p>
+          <div class="challenge-content">${escapeHtml(challenge.content)}</div>
+        </div>
+        <div style="display:flex;gap:12px;justify-content:center;">
+          <button class="btn btn-danger btn-answer" onclick="submitAnswer(true)" style="background:rgba(255,68,68,0.15);border:1px solid var(--neon-red);color:var(--neon-red);">
+            🎣 Phishing!
+          </button>
+          <button class="btn btn-primary btn-answer" onclick="submitAnswer(false)" style="background:rgba(0,255,136,0.1);border:1px solid var(--neon-green);color:var(--neon-green);">
+            ✅ Legitimate
+          </button>
+        </div>
+      `;
+    }
+
+    async function submitAnswer(isPhishing) {
+      if (answered || !currentChallenge) return;
+      answered = true;
+
+      try {
+        const data = await apiRequest('/api/game/answer', {
+          method: 'POST',
+          body: JSON.stringify({ challengeId: currentChallenge.id, answer: isPhishing, sessionId })
+        });
+
+        sessionId = data.sessionId;
+        score = data.score;
+        total = data.total;
+        updateScoreDisplay();
+
+        const area = document.getElementById('game-area');
+        const verdictClass = data.correct ? 'verdict-correct' : 'verdict-wrong';
+        const verdictIcon = data.correct ? '✅' : '❌';
+        const verdictText = data.correct ? 'Correct!' : 'Wrong!';
+        const answerText = data.correct_answer ? '🎣 This was phishing' : '✅ This was legitimate';
+
+        area.querySelector('.challenge-box').insertAdjacentHTML('afterend', `
+          <div class="verdict-box ${verdictClass}">
+            <div style="font-size:24px;margin-bottom:8px;">${verdictIcon} ${verdictText}</div>
+            <div style="color:var(--text-secondary);font-size:14px;margin-bottom:8px;">${answerText}</div>
+            ${data.explanation ? `<div style="color:var(--text-secondary);font-size:13px;font-style:italic;">${escapeHtml(data.explanation)}</div>` : ''}
+          </div>
+        `);
+
+        // Remove answer buttons and show next
+        area.querySelectorAll('.btn-answer').forEach(b => b.remove());
+        area.insertAdjacentHTML('beforeend', `
+          <div style="text-align:center;margin-top:16px;">
+            <button class="btn btn-primary" style="padding:12px 32px;" onclick="loadChallenge()">Next Challenge →</button>
+          </div>
+        `);
+
+        // Show game over option after 10 rounds
+        if (total >= 10 && total % 10 === 0) {
+          area.insertAdjacentHTML('beforeend', `
+            <div style="text-align:center;margin-top:8px;">
+              <button class="btn btn-secondary" style="padding:8px 24px;" onclick="showFinalScore()">End Session</button>
+            </div>
+          `);
+        }
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+
+    function showFinalScore() {
+      const area = document.getElementById('game-area');
+      const pct = total > 0 ? Math.round(score / total * 100) : 0;
+      area.innerHTML = `
+        <div class="card" style="text-align:center;padding:40px;">
+          <div style="font-size:48px;margin-bottom:16px;">🏆</div>
+          <h2 style="color:var(--neon-blue);margin-bottom:8px;">Session Complete!</h2>
+          <div style="font-size:36px;font-weight:bold;color:var(--neon-green);margin:16px 0;">${score} / ${total}</div>
+          <div style="color:var(--text-secondary);margin-bottom:24px;">${pct}% accuracy</div>
+          <button class="btn btn-primary" style="padding:14px 40px;" onclick="startGame()">Play Again</button>
+          <button class="btn btn-secondary" style="padding:14px 32px;margin-left:12px;" onclick="showTab('board')">Leaderboard</button>
+        </div>
+      `;
+      updateScoreDisplay();
+    }
+
+    function updateScoreDisplay() {
+      const dotsEl = document.getElementById('score-dots');
+      const textEl = document.getElementById('score-text');
+      textEl.textContent = `${score} / ${total}`;
+      // Show last 10 dots
+      const recent = Math.min(total, 10);
+      let dotsHtml = '';
+      for (let i = 0; i < 10; i++) {
+        let cls = '';
+        if (i < total) cls = (i < score) ? 'correct' : 'wrong'; // simplified — just show total/score
+        dotsHtml += `<div class="score-dot ${cls}"></div>`;
+      }
+      dotsEl.innerHTML = dotsHtml;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+  </script>
+</body>
+</html>

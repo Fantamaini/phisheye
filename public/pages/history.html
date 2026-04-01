@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scan History — PhishEye</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <nav class="navbar" id="main-nav"></nav>
+
+  <main class="page-content container">
+    <div class="page-header">
+      <h1>🕐 Scan History</h1>
+      <p>View all your previous scans</p>
+    </div>
+
+    <!-- Export Controls -->
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:20px;flex-wrap:wrap;">
+      <span style="color:var(--text-secondary);font-size:14px;">Export:</span>
+      <label for="export-from" class="sr-only">From date</label>
+      <input type="date" id="export-from" title="From date" placeholder="From" style="padding:8px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-primary);border-radius:4px;" />
+      <span style="color:var(--text-secondary);">to</span>
+      <label for="export-to" class="sr-only">To date</label>
+      <input type="date" id="export-to" title="To date" placeholder="To" style="padding:8px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-primary);border-radius:4px;" />
+      <label for="export-type" class="sr-only">Scan type</label>
+      <select id="export-type" title="Scan type" style="padding:8px;background:var(--bg-input);border:1px solid var(--border-color);color:var(--text-primary);border-radius:4px;">
+        <option value="all">All Scans</option>
+        <option value="url">URL Only</option>
+        <option value="email">Email Only</option>
+      </select>
+      <button type="button" class="btn btn-secondary" onclick="exportScans('csv')" style="padding:8px 16px;">⬇ CSV</button>
+      <button type="button" class="btn btn-secondary" onclick="exportScans('json')" style="padding:8px 16px;">⬇ JSON</button>
+      <button type="button" class="btn btn-primary" onclick="exportPdf()" style="padding:8px 16px;">📄 PDF</button>
+    </div>
+
+    <!-- URL Scans -->
+    <div class="card" style="margin-bottom:24px">
+      <div class="card-header"><h3 class="card-title">🔗 URL Scans</h3></div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr><th>URL</th><th>Score</th><th>Classification</th><th>Date</th></tr>
+          </thead>
+          <tbody id="url-history"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Email Scans -->
+    <div class="card">
+      <div class="card-header"><h3 class="card-title">📧 Email Scans</h3></div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr><th>Preview</th><th>Score</th><th>Classification</th><th>Date</th></tr>
+          </thead>
+          <tbody id="email-history"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    async function loadHistory() {
+      if (!requireAuth()) return;
+      try {
+        const data = await apiRequest('/api/scan/history');
+
+        document.getElementById('url-history').innerHTML = data.urlScans.length > 0
+          ? data.urlScans.map(s => `
+            <tr>
+              <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${s.url}</td>
+              <td>${s.risk_score}</td>
+              <td>${getBadge(s.classification)}</td>
+              <td>${formatDate(s.created_at)}</td>
+            </tr>
+          `).join('')
+          : '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">No URL scans yet</td></tr>';
+
+        document.getElementById('email-history').innerHTML = data.emailScans.length > 0
+          ? data.emailScans.map(s => `
+            <tr>
+              <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${s.preview}...</td>
+              <td>${s.risk_score}</td>
+              <td>${getBadge(s.classification)}</td>
+              <td>${formatDate(s.created_at)}</td>
+            </tr>
+          `).join('')
+          : '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">No email scans yet</td></tr>';
+
+      } catch (err) {
+        showToast('Failed to load history.', 'error');
+      }
+    }
+    document.addEventListener('DOMContentLoaded', loadHistory);
+
+    async function exportPdf() {
+      const token = localStorage.getItem('token');
+      const res = await fetch('/api/export/pdf', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (!res.ok) { showToast('PDF generation failed.', 'error'); return; }
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `phisheye_report.pdf`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    async function exportScans(format) {
+      const from = document.getElementById('export-from').value;
+      const to   = document.getElementById('export-to').value;
+      const type = document.getElementById('export-type').value;
+
+      const params = new URLSearchParams({ format, type });
+      if (from) params.set('from', from);
+      if (to)   params.set('to', to);
+
+      const token = localStorage.getItem('token');
+      const res = await fetch(`/api/export/scans?${params}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+
+      if (!res.ok) { showToast('Export failed', 'error'); return; }
+
+      const blob = await res.blob();
+      const ext = format === 'csv' ? 'csv' : 'json';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `phisheye_scans.${ext}`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+  </script>
+</body>
+</html>

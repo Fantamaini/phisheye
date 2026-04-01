@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leaderboard — PhishEye</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    .filter-btn { padding:8px 18px;border:1px solid var(--border-color);background:var(--bg-card);color:var(--text-secondary);cursor:pointer;border-radius:4px;transition:all .2s; }
+    .filter-btn.active { background:var(--neon-blue);color:#000;border-color:var(--neon-blue); }
+    .rank-row { display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border-color);transition:background .2s; }
+    .rank-row:hover { background:rgba(255,255,255,0.03); }
+    .rank-row.me { background:rgba(0,212,255,0.08);font-weight:600; }
+    .rank-num { width:36px;color:var(--text-muted);font-size:14px; }
+    .rank-name { flex:1;color:var(--text-primary); }
+    .rank-score { color:var(--neon-green);font-family:monospace;font-size:16px; }
+    .medal { font-size:20px;margin-right:4px; }
+  </style>
+</head>
+<body>
+  <nav class="navbar" id="navbar"></nav>
+
+  <main class="container" style="padding-top:100px;max-width:700px;margin:0 auto;">
+    <h1 style="color:var(--neon-blue);margin-bottom:24px;">🏆 Leaderboard</h1>
+
+    <!-- Filters -->
+    <div style="margin-bottom:16px;">
+      <span style="color:var(--text-secondary);font-size:13px;margin-right:8px;">Type:</span>
+      <button class="filter-btn active" onclick="setFilter('type','scans',this)">Total Scans</button>
+      <button class="filter-btn" style="margin-left:6px;" onclick="setFilter('type','phishing',this)">Phishing Found</button>
+      <button class="filter-btn" style="margin-left:6px;" onclick="setFilter('type','quiz',this)">Quiz Score</button>
+    </div>
+    <div style="margin-bottom:24px;">
+      <span style="color:var(--text-secondary);font-size:13px;margin-right:8px;">Period:</span>
+      <button class="filter-btn" onclick="setFilter('period','week',this)">Week</button>
+      <button class="filter-btn" style="margin-left:6px;" onclick="setFilter('period','month',this)">Month</button>
+      <button class="filter-btn active" style="margin-left:6px;" onclick="setFilter('period','all',this)">All Time</button>
+    </div>
+
+    <div class="card" id="board-container">
+      <p style="color:var(--text-muted);padding:16px;">Loading...</p>
+    </div>
+  </main>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    requireAuth();
+    renderNav();
+
+    const filters = { type: 'scans', period: 'all' };
+    loadLeaderboard();
+
+    function setFilter(key, value, btn) {
+      filters[key] = value;
+      btn.closest('div').querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      loadLeaderboard();
+    }
+
+    async function loadLeaderboard() {
+      const container = document.getElementById('board-container');
+      container.innerHTML = '<p style="color:var(--text-muted);padding:16px;">Loading...</p>';
+      try {
+        const data = await apiRequest(`/api/leaderboard?type=${filters.type}&period=${filters.period}`);
+        const { leaderboard } = data;
+
+        if (!leaderboard.length) {
+          container.innerHTML = '<p style="color:var(--text-muted);padding:16px;">No data yet for this period.</p>';
+          return;
+        }
+
+        const medals = ['🥇', '🥈', '🥉'];
+        container.innerHTML = leaderboard.map(r => `
+          <div class="rank-row${r.isCurrentUser ? ' me' : ''}">
+            <div class="rank-num">${r.rank <= 3 ? `<span class="medal">${medals[r.rank-1]}</span>` : `#${r.rank}`}</div>
+            <div class="rank-name">${escapeHtml(r.username)}${r.isCurrentUser ? ' <span style="color:var(--neon-blue);font-size:12px;">← you</span>' : ''}</div>
+            <div class="rank-score">${r.score}</div>
+          </div>
+        `).join('');
+
+        // If current user not in top 20, fetch their rank
+        const inList = leaderboard.some(r => r.isCurrentUser);
+        if (!inList) {
+          container.innerHTML += `<div style="padding:12px 16px;color:var(--text-muted);font-size:13px;border-top:1px dashed var(--border-color);">You're not in the top 20 yet — keep scanning!</div>`;
+        }
+      } catch (e) {
+        container.innerHTML = `<p style="color:var(--neon-red);padding:16px;">Failed to load leaderboard.</p>`;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+  </script>
+</body>
+</html>

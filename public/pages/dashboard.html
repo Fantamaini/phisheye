@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — PhishEye</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <nav class="navbar" id="main-nav"></nav>
+
+  <main class="page-content container">
+    <div class="page-header">
+      <h1>📊 Security Dashboard</h1>
+      <p>Your personal cybersecurity overview</p>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="grid grid-4" style="margin-bottom:24px">
+      <div class="card stat-card">
+        <div class="stat-icon">🔗</div>
+        <div class="stat-value" id="stat-url-scans">0</div>
+        <div class="stat-label">URL Scans</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-icon">📧</div>
+        <div class="stat-value" id="stat-email-scans">0</div>
+        <div class="stat-label">Email Scans</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-icon">🚨</div>
+        <div class="stat-value" id="stat-phishing-urls">0</div>
+        <div class="stat-label">Phishing URLs</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-icon">⚠️</div>
+        <div class="stat-value" id="stat-phishing-emails">0</div>
+        <div class="stat-label">Phishing Emails</div>
+      </div>
+    </div>
+
+    <div class="grid grid-2" style="margin-bottom:24px">
+      <!-- Security Score -->
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">🛡️ Security Score</h3></div>
+        <div style="text-align:center;padding:20px 0">
+          <div style="font-size:3rem;font-weight:700;color:var(--neon-blue)" id="security-score-value">50</div>
+          <div style="font-size:0.9rem;color:var(--text-muted)">/100</div>
+          <div class="progress-bar" style="margin:16px 0">
+            <div class="progress-fill" id="security-score-fill" style="width:50%"></div>
+          </div>
+          <p id="security-score-label" style="color:var(--text-secondary);font-size:0.85rem"></p>
+        </div>
+      </div>
+
+      <!-- CyberPersona -->
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">🧠 CyberPersona</h3></div>
+        <div id="persona-display" style="text-align:center;padding:20px 0">
+          <div class="loader"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-2" style="margin-bottom:24px">
+      <!-- Weekly Chart -->
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">📈 Weekly Scans</h3></div>
+        <div class="chart-container">
+          <canvas id="weekly-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Classification Chart -->
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">📊 Classification Breakdown</h3></div>
+        <div class="chart-container">
+          <canvas id="classification-chart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent Scans -->
+    <div class="card" style="margin-bottom:24px">
+      <div class="card-header">
+        <h3 class="card-title">🕐 Recent Scans</h3>
+        <a href="/history" class="btn btn-sm btn-secondary">View All</a>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr><th>URL</th><th>Score</th><th>Classification</th><th>Date</th></tr>
+          </thead>
+          <tbody id="recent-scans"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Badges -->
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">🏅 Your Badges</h3>
+        <a href="/game" class="btn btn-sm btn-secondary">Play Quiz</a>
+      </div>
+      <div id="badges-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:16px;padding:16px 0;">
+        <p style="color:var(--text-muted);">Loading...</p>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/dashboard.js"></script>
+  <script>
+    async function loadBadges() {
+      try {
+        const data = await apiRequest('/api/badges');
+        const grid = document.getElementById('badges-grid');
+        if (!data.badges.length) {
+          grid.innerHTML = '<p style="color:var(--text-muted);">No badges available yet.</p>';
+          return;
+        }
+        grid.innerHTML = data.badges.map(b => {
+          const earned = !!b.earned_at;
+          return `
+            <div title="${b.description}" style="text-align:center;padding:16px 8px;border-radius:8px;border:1px solid ${earned ? 'var(--neon-blue)' : 'var(--border-color)'};opacity:${earned ? '1' : '0.4'};">
+              <div style="font-size:28px;margin-bottom:6px;">${b.icon}</div>
+              <div style="font-size:12px;color:${earned ? 'var(--text-primary)' : 'var(--text-muted)'};font-weight:${earned ? '600' : 'normal'};">${b.name}</div>
+              ${earned ? `<div style="font-size:10px;color:var(--text-muted);margin-top:2px;">${new Date(b.earned_at).toLocaleDateString()}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+      } catch (e) { /* non-critical */ }
+    }
+
+    document.addEventListener('DOMContentLoaded', loadBadges);
+  </script>
+</body>
+</html>
